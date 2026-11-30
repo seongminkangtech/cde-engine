@@ -29,6 +29,7 @@ from pathlib import Path
 import numpy as np
 
 from engine.retrieval import HybridRetriever, TemplateFilter, load_embedder, norm_sentence, split_sentences
+from engine.metrics import macro_f1
 from engine.schema import load_domain, load_records
 
 METHODS = ("bm25", "dense", "hybrid")
@@ -80,16 +81,6 @@ def cosine_stats(emb: np.ndarray, labels: list[str]) -> dict:
 
 
 # ---------- 검색 이웃 신호 ----------
-
-def macro_f1(y_true: list[str], y_pred: list[str], classes: list[str]) -> float:
-    f1s = []
-    for c in classes:
-        tp = sum(t == c and p == c for t, p in zip(y_true, y_pred))
-        fp = sum(t != c and p == c for t, p in zip(y_true, y_pred))
-        fn = sum(t == c and p != c for t, p in zip(y_true, y_pred))
-        f1s.append(0.0 if tp == 0 else 2 * tp / (2 * tp + fp + fn))
-    return float(np.mean(f1s))
-
 
 def neighbor_signal(retr: HybridRetriever, pool_labels: list[str], q_texts: list[str], q_labels: list[str],
                     q_emb: np.ndarray, k: int, method: str, classes: list[str], loo: bool) -> dict:
