@@ -18,8 +18,8 @@ services:
     volumes: *hf-cache
     command: >
       sh -c "pip install -q 'huggingface_hub>=0.34' &&
-             huggingface-cli download ${LLM_MODEL:-Qwen/Qwen3.5-9B} &&
-             huggingface-cli download ${EMBED_MODEL:-BAAI/bge-base-en-v1.5}"
+             hf download ${LLM_MODEL:-Qwen/Qwen3.5-9B} &&
+             hf download ${EMBED_MODEL:-BAAI/bge-base-en-v1.5}"
     networks: [online]
 
   llm:
