@@ -1,0 +1,10 @@
+# 이미지에 실데이터·원고·모델·시크릿이 들어가지 않게
+data/
+paper/
+models/
+indexes/
+outputs/
+.env
+.git/
+**/__pycache__/
+.pytest_cache/

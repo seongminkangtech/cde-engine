@@ -1,0 +1,6 @@
+# 폐쇄망: 사용 통계 전송 끔
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true

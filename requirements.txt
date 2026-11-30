@@ -7,3 +7,6 @@ rank-bm25>=0.2.2
 faiss-cpu>=1.8
 sentence-transformers>=3.0
 pytest>=8.0
+fastapi>=0.110
+uvicorn>=0.30
+streamlit>=1.40

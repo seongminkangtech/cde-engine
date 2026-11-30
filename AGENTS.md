@@ -87,10 +87,11 @@ docs/          # plan.md, 설계 메모, 데모 시나리오
 
 ## 검증·코드 품질 (2026-11-30)
 - 루트 `D:\workspace\CLAUDE.md`의 1절(검증)·2절(코드의 깨끗함)을 따른다. 이 프로젝트의 실제 검증 명령은 아래다 (린터·타입 검사는 레포에 설정이 없다)
-- 단위 테스트(GPU·LLM 불필요, 호출은 mock): `python -m pytest -q` (`pytest.ini`, 2026-11-30 기준 32 passed)
+- 단위 테스트(GPU·LLM 불필요, 호출은 mock): `python -m pytest -q` (`pytest.ini`, 2026-11-30 기준 37 passed)
 - 비식별화 스모크(합성 문장만, 출력해도 됨): `llm`을 띄운 뒤 `docker compose run --rm tools python -m scripts.smoke_deid`. 정규식·LLM 치환 건수가 출력된다
 - 비식별화 스크립트 점검: 정규식만 쓰는 `--no-llm` 옵션(`python -m scripts.deidentify run <합성 csv> --text-cols text --out data/<폴더>/o.csv --no-llm`, 출력은 `data/` 아래만 허용)으로 동작을 보고, 실데이터는 `inspect`/`run`을 `tools` 컨테이너에서만 돌린다. 출력은 건수·집계만 확인한다
 - 실데이터 준비·검색 신호 측정 (tools 컨테이너, 출력은 집계만): `docker compose run --rm tools sh -c "python -m scripts.prepare_real && python -m scripts.retrieval_probe --pool data/real/pool.jsonl --queries data/real/dev.jsonl --tag real --out-dir data/probe"`
+- 데모 기동 (온라인 1회 `docker compose run --rm model-download` + `docker compose build` 후): `docker compose up -d llm api ui` → http://127.0.0.1:8501 . 합성 예시를 골라 [분류] → 결과·적용 규칙·유사 사례가 보이면 정상. 외부 차단 확인: `docker compose run --rm tools python -c "import httpx; httpx.get('https://pypi.org', timeout=5)"`가 ConnectError
 - 7-arm 평가 스모크(합성 소량, llm 기동 후): `docker compose run --rm tools python -m scripts.eval_ablation --pool outputs/smoke/pool.jsonl --eval outputs/smoke/eval.jsonl --tag smoke --out-dir outputs/eval --bootstrap 100` (합성 파일은 `tests/test_pipeline_eval.py`의 POOL과 같은 형식으로 만든다)
 - 7-arm 실데이터 (dev): `docker compose run --rm tools python -m scripts.eval_ablation --pool data/real/pool.jsonl --eval data/real/dev.jsonl --tag real_dev_qwen35_9b --out-dir data/eval`
 - 새 실험·평가 스크립트(`eval_ablation.py` 등)를 만들면 작은 입력(합성 pool/eval 소량)으로 먼저 스모크 실행하고, 위 목록에 명령을 추가한다
