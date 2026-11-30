@@ -1,7 +1,7 @@
 ## 현재 요약 (최종 갱신: 2026-11-30)
-- 현재 단계: 실데이터 1,210건의 로컬 vLLM 비식별화 완료 (실패 0, 커밋 `0b1c211`). 비식별 텍스트 품질은 사용자가 샘플로 확인함(큰 문제 없음). 엔진·API·UI·compose 구현 완료, `docker compose up -d llm api ui`로 기동 확인
-- 다음 할 일: (완료: 실데이터 템플릿화·검색 신호 측정, `docs/rag_analysis.md` 1절) → (완료: 템플릿 제거 검색 2절, dev 7-arm 3절, test 9-arm 1회·결론 5–6절) → (완료: 합성 생성기·API·UI·폐쇄망 compose·README, 11-30) → (완료: 공개 전 점검·public push, 11-30; 논문 서지는 생략하기로 함) → 합성 통제 실험(시간 되면)(합성 `gen_synthetic.py` + 7-arm) → 엔진(schema·prompt·retrieval·pipeline)·API·UI·compose 구현 → `docs/rag_analysis.md`·README
-- 막힌 것: 논문 DOI·서지 정보 미수령. LLM 최종 선택은 dev set 비교 후
+- 현재 단계: 레포 완성·public 공개(2026-11-30, `e0412ce`), 지원서 제출 준비
+- 다음 할 일: 합성 통제 실험(선택), 데모 영상(선택), 2026-12-17 지원서 제출
+- 막힌 것: 없음
 - 마감: 공개 레포 2026-12-02 — **public 공개 완료(2026-11-30)** https://github.com/seongminkangtech/cde-engine . 채용 지원 마감 2026-12-17
 
 ## 기록
