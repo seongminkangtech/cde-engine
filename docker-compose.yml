@@ -1,0 +1,62 @@
+# 폐쇄망 기본 구성
+# 1) 온라인 1회:   docker compose run --rm model-download
+# 2) 오프라인 기동: docker compose up -d llm
+# llm·tools 는 internal 네트워크에만 붙어 외부로 나갈 수 없다 (호스트 포트도 열리지 않음).
+# 실데이터 스크립트는 tools 컨테이너 안에서 실행한다:
+#   docker compose run --rm tools python scripts/deidentify.py inspect data/processed/test_209.xlsx
+
+x-hf-cache: &hf-cache
+  - ./models:/root/.cache/huggingface
+
+services:
+  model-download:
+    image: python:3.12-slim
+    profiles: ["download"]
+    env_file: [.env]
+    environment:
+      HF_HUB_ENABLE_HF_TRANSFER: "0"
+    volumes: *hf-cache
+    command: >
+      sh -c "pip install -q 'huggingface_hub>=0.34' &&
+             huggingface-cli download ${LLM_MODEL:-Qwen/Qwen3.5-9B} &&
+             huggingface-cli download ${EMBED_MODEL:-BAAI/bge-base-en-v1.5}"
+    networks: [online]
+
+  llm:
+    image: vllm/vllm-openai:${VLLM_TAG:-v0.19.0}
+    runtime: nvidia
+    ipc: host
+    environment:
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      VLLM_NO_USAGE_STATS: "1"
+      DO_NOT_TRACK: "1"
+    volumes: *hf-cache
+    command: >
+      --model ${LLM_MODEL:-Qwen/Qwen3.5-9B}
+      --served-model-name ${LLM_MODEL:-Qwen/Qwen3.5-9B}
+      --max-model-len ${LLM_MAX_MODEL_LEN:-8192}
+      --gpu-memory-utilization ${LLM_GPU_UTIL:-0.90}
+      --seed 42
+    networks: [closed]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/v1/models')"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+
+  tools:
+    build: {context: ., dockerfile: Dockerfile.tools}
+    profiles: ["tools"]
+    environment:
+      LLM_BASE_URL: http://llm:8000/v1
+      LLM_MODEL: ${LLM_MODEL:-Qwen/Qwen3.5-9B}
+    volumes:
+      - .:/app
+      - ./models:/root/.cache/huggingface
+    networks: [closed]
+
+networks:
+  closed:
+    internal: true
+  online: {}

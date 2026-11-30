@@ -1,0 +1,6 @@
+# 스크립트 실행용 컨테이너 (비식별화·인덱스·평가). 빌드만 온라인, 실행은 closed 네트워크
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+ENV PYTHONPATH=/app HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
