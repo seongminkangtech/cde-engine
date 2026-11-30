@@ -64,3 +64,19 @@ def test_run_writes_only_under_data(tmp_path, monkeypatch, capsys):
 
     with pytest.raises(SystemExit):
         d.main(["run", str(src), "--text-cols", "report", "--out", str(tmp_path / "outside.jsonl"), "--no-llm"])
+
+
+def test_failed_llm_drops_text(tmp_path, monkeypatch):
+    src = tmp_path / "in.csv"
+    pd.DataFrame({"report": ["Synthetic, Dr. Kim Cheolsu"], "finding": ["none"]}).to_csv(src, index=False)
+    monkeypatch.setattr(d, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(d, "REPO_ROOT", tmp_path)
+
+    def failing(t, s):
+        raise d.DeidFailed("x")
+
+    monkeypatch.setattr(d, "make_llm_scrubber", lambda: failing)
+    out = tmp_path / "data" / "o.jsonl"
+    d.main(["run", str(src), "--text-cols", "report", "--keep-cols", "finding", "--out", str(out)])
+    row = json.loads(out.read_text(encoding="utf-8"))
+    assert row["report"] is None and row["deid_ok"] is False

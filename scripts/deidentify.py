@@ -51,7 +51,8 @@ LLM_SYSTEM = (
     "record or accession numbers, and explicit dates. "
     "Do NOT return medical terms, anatomy, imaging sequences (e.g. T2, FLAIR), abbreviations "
     "(e.g. r/o, s/p, Rt, Lt), measurements, or placeholders already in square brackets. "
-    "Copy each substring exactly as it appears. Return an empty list if there is none."
+    "Copy each substring exactly as it appears. List each distinct substring only once. "
+    "Return an empty list if there is none."
 )
 
 LLM_SCHEMA = {
@@ -59,6 +60,7 @@ LLM_SCHEMA = {
     "properties": {
         "spans": {
             "type": "array",
+            "maxItems": 40,
             "items": {
                 "type": "object",
                 "properties": {
@@ -73,6 +75,10 @@ LLM_SCHEMA = {
     "required": ["spans"],
     "additionalProperties": False,
 }
+
+class DeidFailed(RuntimeError):
+    """로컬 LLM 비식별화 실패. 해당 레코드 텍스트는 저장하지 않는다."""
+
 
 PLACEHOLDER = re.compile(r"\[[A-Z]+\]")
 
@@ -105,7 +111,7 @@ def apply_spans(text: str, spans: Iterable[dict], stats: Counter) -> str:
 
 def make_llm_scrubber() -> Callable[[str, Counter], str]:
     """로컬 LLM 기반 치환 함수. 외부 호스트면 LLMClient 생성 단계에서 막힌다."""
-    from engine.llm_client import LLMClient
+    from engine.llm_client import LLMClient, LLMOutputError
 
     client = LLMClient()
     if not client.health():
@@ -114,15 +120,21 @@ def make_llm_scrubber() -> Callable[[str, Counter], str]:
     def scrub(text: str, stats: Counter) -> str:
         if not text.strip():
             return text
-        res = client.chat_json(
-            [{"role": "system", "content": LLM_SYSTEM}, {"role": "user", "content": text}],
-            LLM_SCHEMA,
-            schema_name="phi_spans",
-            max_tokens=512,
-        )
-        return apply_spans(text, res.data.get("spans", []), stats)
+        msgs = [{"role": "system", "content": LLM_SYSTEM}, {"role": "user", "content": text}]
+        last_err: Exception | None = None
+        for max_tokens in (1024, 2048):
+            try:
+                res = client.chat_json(msgs, LLM_SCHEMA, schema_name="phi_spans", max_tokens=max_tokens)
+            except LLMOutputError as e:  # 잘린 JSON 등 → 한 번 더 길게
+                last_err = e
+                continue
+            # 중복 span 제거
+            uniq = {(sp.get("text"), sp.get("type")): sp for sp in res.data.get("spans", [])}
+            return apply_spans(text, uniq.values(), stats)
+        raise DeidFailed(str(last_err))
 
     return scrub
+
 
 
 def deidentify_text(text: str, stats: Counter, llm_scrub: Callable[[str, Counter], str] | None) -> str:
@@ -181,9 +193,19 @@ def cmd_run(args: argparse.Namespace) -> None:
             if args.group_col:
                 g = rec[args.group_col]
                 o["group"] = group_ids.setdefault(g, f"G{len(group_ids) + 1:05d}")
+            o["deid_ok"] = True
             for c in args.text_cols:
                 v = rec[c]
-                o[c] = "" if v is None or (isinstance(v, float) and v != v) else deidentify_text(str(v), stats, llm_scrub)
+                if v is None or (isinstance(v, float) and v != v):
+                    o[c] = ""
+                    continue
+                try:
+                    o[c] = deidentify_text(str(v), stats, llm_scrub)
+                except DeidFailed:
+                    # 정규식만 거친 텍스트를 남기지 않는다 (이름 등 누출 가능) → 텍스트 제외
+                    o[c] = None
+                    o["deid_ok"] = False
+                    stats["failed_records"] += 1
             for c in args.keep_cols:
                 v = rec[c]
                 o[c] = None if isinstance(v, float) and v != v else v
