@@ -19,6 +19,10 @@ class Settings:
             h.strip() for h in os.getenv("ALLOWED_LLM_HOSTS", ",".join(DEFAULT_ALLOWED_HOSTS)).split(",") if h.strip()
         )
     )
+    # 검색 풀 경로 덮어쓰기 (기본: domains/<name>/pool.jsonl 합성 풀). 기관 내부 운영 시 실데이터 풀 지정
+    pool_path: str | None = field(default_factory=lambda: os.getenv("CDE_POOL_PATH") or None)
+    # 임베딩 캐시 디렉터리 (.gitignore 대상)
+    index_dir: str = field(default_factory=lambda: os.getenv("CDE_INDEX_DIR", "indexes"))
     seed: int = 42
     temperature: float = 0.0
 
