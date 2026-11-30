@@ -89,6 +89,6 @@ docs/          # plan.md, 설계 메모, 데모 시나리오
 - 루트 `D:\workspace\CLAUDE.md`의 1절(검증)·2절(코드의 깨끗함)을 따른다. 이 프로젝트의 실제 검증 명령은 아래다 (린터·타입 검사는 레포에 설정이 없다)
 - 단위 테스트(GPU·LLM 불필요, 호출은 mock): `python -m pytest -q` (`pytest.ini`, 2026-11-30 기준 17 passed)
 - 비식별화 스모크(합성 문장만, 출력해도 됨): `llm`을 띄운 뒤 `docker compose run --rm tools python -m scripts.smoke_deid`. 정규식·LLM 치환 건수가 출력된다
-- 비식별화 스크립트 점검: 정규식만 쓰는 `--no-llm` 옵션(`scripts/deidentify.py run ... --no-llm`)으로 동작을 보고, 실데이터는 `inspect`/`run`을 `tools` 컨테이너에서만 돌린다. 출력은 건수·집계만 확인한다
+- 비식별화 스크립트 점검: 정규식만 쓰는 `--no-llm` 옵션(`python -m scripts.deidentify run <합성 csv> --text-cols text --out data/<폴더>/o.csv --no-llm`, 출력은 `data/` 아래만 허용)으로 동작을 보고, 실데이터는 `inspect`/`run`을 `tools` 컨테이너에서만 돌린다. 출력은 건수·집계만 확인한다
 - 새 실험·평가 스크립트(`eval_ablation.py` 등)를 만들면 작은 입력(합성 pool/eval 소량)으로 먼저 스모크 실행하고, 위 목록에 명령을 추가한다
 - 수치 결과(ablation, 검색 일치율, 템플릿화 지표)는 다시 만들 수 있게 남긴다: 실행 스크립트와 인자, 설정(모델 id·`top_k`·임베딩), 시드(42), 데이터 버전(합성은 생성기 인자와 시드, 실데이터는 비식별 사본의 건수·생성 시점)을 결과 옆(README·`docs/`의 표 주석, 원자료는 `data/` 또는 `outputs/`)에 적는다
