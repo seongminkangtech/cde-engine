@@ -8,6 +8,9 @@ arm
 - count_matched : + 풀에서 무작위 예시 k개   → 예시 "개수" 효과 분리 (rag 와 비교)
 - oracle        : + 정답과 같은 주 라벨 예시 k개 (검색 순위 상위) → 검색이 완벽할 때의 상한
 - shuffled      : rag 와 같은 이웃 텍스트, 라벨만 무작위 풀 레코드의 것으로 교체 → 라벨 복사 여부
+- rag_strip     : 템플릿 문장을 지운 텍스트로 검색 (TemplateFilter, 기준은 --strip-min-df-frac).
+                  LLM에는 원문 예시를 보여 준다
+- rule_rag_strip: + 규칙 + rag_strip 예시
 
 출력 (실데이터면 로컬 전용 경로에 저장, 화면에는 집계만)
 - <out>/<tag>/preds.jsonl : 레코드별 예측·근거 (텍스트 없음)
@@ -34,22 +37,28 @@ from engine import metrics as M
 from engine.config import get_settings
 from engine.llm_client import LLMClient
 from engine.pipeline import Classifier
-from engine.retrieval import HybridRetriever, load_embedder
+from engine.retrieval import HybridRetriever, TemplateFilter, load_embedder
 from engine.schema import load_domain, load_records
 
-ALL_ARMS = ["baseline", "rule", "rag", "rule_rag", "count_matched", "oracle", "shuffled"]
-ARM_RULE = {"rule", "rule_rag"}
+ALL_ARMS = ["baseline", "rule", "rag", "rule_rag", "count_matched", "oracle", "shuffled",
+            "rag_strip", "rule_rag_strip"]
+ARM_RULE = {"rule", "rule_rag", "rule_rag_strip"}
+# arm → 사용할 예시 목록 이름 (없으면 예시 추가 없음)
+ARM_EXAMPLES = {"rag": "rag", "rule_rag": "rag", "count_matched": "count_matched", "oracle": "oracle",
+                "shuffled": "shuffled", "rag_strip": "rag_strip", "rule_rag_strip": "rag_strip"}
 INVALID = "__invalid__"
 COMPARISONS = [("rule", "baseline"), ("rag", "baseline"), ("rule_rag", "baseline"), ("rule_rag", "rule"),
                ("count_matched", "baseline"), ("rag", "count_matched"), ("oracle", "baseline"),
-               ("oracle", "rag"), ("shuffled", "rag")]
+               ("oracle", "rag"), ("shuffled", "rag"), ("rag_strip", "rag"), ("rag_strip", "count_matched"),
+               ("rule_rag_strip", "rule_rag"), ("rule_rag_strip", "rule"), ("oracle", "rag_strip")]
 
 
-def build_examples(clf: Classifier, eval_recs, pool, k: int, seed: int, plf: str) -> dict[str, list]:
+def build_examples(clf: Classifier, eval_recs, pool, k: int, seed: int, plf: str,
+                   strip: tuple[TemplateFilter, HybridRetriever, object] | None = None) -> dict[str, list]:
     """arm별 질의마다 넣을 예시 목록. 검색은 질의당 한 번만."""
     rng = np.random.default_rng(seed)
     n = len(pool)
-    out = {"rag": [], "count_matched": [], "oracle": [], "shuffled": []}
+    out = {"rag": [], "count_matched": [], "oracle": [], "shuffled": [], "rag_strip": []}
     tf = clf.domain.text_field
     for rec in eval_recs:
         ex_ids = [rec["id"]]  # 같은 id 가 풀에 있으면 제외 (누수 방지)
@@ -64,6 +73,11 @@ def build_examples(clf: Classifier, eval_recs, pool, k: int, seed: int, plf: str
             donor = pool[int(rng.integers(0, n))]
             shuffled.append({**r, **{f: donor[f] for f in clf.domain.fields}})
         out["shuffled"].append(shuffled)
+        if strip is not None:
+            filt, sretr, embed = strip
+            q = filt.transform(rec[tf])
+            hits = sretr.search(q, k, method=clf.method, query_vec=embed([q])[0])
+            out["rag_strip"].append([{**pool[h.index], "_score": h.score} for h in hits])
     return out
 
 
@@ -87,6 +101,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--bootstrap", type=int, default=2000)
+    ap.add_argument("--strip-min-df-frac", type=float, default=0.20,
+                    help="rag_strip 의 템플릿 기준. 기본 0.20은 pool leave-one-out match@3 로 정함 (dev/test 미사용)")
     args = ap.parse_args(argv)
 
     t0 = time.time()
@@ -101,11 +117,16 @@ def main(argv: list[str] | None = None) -> None:
     retr = HybridRetriever([r["id"] for r in pool], [r[tf] for r in pool], embed_fn=embed)
     client = LLMClient()
     clf = Classifier(dom, client, retriever=retr, pool=pool)
-    examples = build_examples(clf, ev, pool, k, args.seed, plf)
+    strip = None
+    if {"rag_strip", "rule_rag_strip"} & set(args.arms):
+        filt = TemplateFilter(args.strip_min_df_frac).fit([r[tf] for r in pool])
+        s_texts = [filt.transform(r[tf]) for r in pool]
+        strip = (filt, HybridRetriever([r["id"] for r in pool], s_texts, embed_fn=embed), embed)
+    examples = build_examples(clf, ev, pool, k, args.seed, plf, strip)
 
     def run(arm: str, i: int) -> dict:
         rec = ev[i]
-        exs = examples["rag"][i] if arm == "rule_rag" else examples.get(arm, [None] * len(ev))[i]
+        exs = examples[ARM_EXAMPLES[arm]][i] if arm in ARM_EXAMPLES else None
         res = clf.classify(rec[tf], use_rule=arm in ARM_RULE, examples=exs)
         return {
             "id": rec["id"], "arm": arm, "true": {f: rec[f] for f in dom.fields},
@@ -137,13 +158,14 @@ def main(argv: list[str] | None = None) -> None:
                     "per_class_f1": M.per_class_f1(truth[f], p, spec.allowed),
                     "per_class_recall": M.per_class_recall(truth[f], p, spec.allowed)}
         # 라벨 복사: 예측이 넣어 준 예시들의 다수결 라벨과 같은 비율 (다수결이 틀린 경우 따로)
-        ex_list = examples["rag"] if arm in ("rule_rag", "baseline", "rule") else examples.get(arm)
-        if ex_list is not None:
+        ex_name = ARM_EXAMPLES.get(arm, "rag")  # 예시를 안 보는 arm은 rag 이웃을 기준으로 비교
+        ex_list = examples[ex_name]
+        if ex_list:
             maj = [majority([e[plf] for e in exs]) for exs in ex_list]
             p = preds(arm, plf)
             wrong = [i for i, m in enumerate(maj) if m is not None and m != truth[plf][i]]
             a["copy"] = {
-                "reference_examples": "rag" if arm in ("baseline", "rule") else arm,
+                "reference_examples": ex_name,
                 "agree_with_example_majority": float(np.mean([p[i] == maj[i] for i in range(len(ev))])),
                 "n_majority_wrong": len(wrong),
                 "agree_when_majority_wrong": float(np.mean([p[i] == maj[i] for i in wrong])) if wrong else None,
@@ -167,6 +189,7 @@ def main(argv: list[str] | None = None) -> None:
                  "n_pool": len(pool), "n_eval": len(ev), "k": k, "arms": args.arms, "seed": args.seed,
                  "bootstrap": args.bootstrap, "model": s.llm_model, "temperature": s.temperature,
                  "embedding_model": dom.embedding_model, "retrieval": "hybrid bm25+dense rrf60",
+                 "strip_min_df_frac": args.strip_min_df_frac,
                  "eval_label_counts": dict(Counter(truth[plf])),
                  "created": datetime.now().isoformat(timespec="seconds"),
                  "elapsed_s": round(time.time() - t0, 1)},

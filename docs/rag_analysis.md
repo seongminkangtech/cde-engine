@@ -144,6 +144,14 @@ dev 라벨 수: none 29 · degenerative 24 · epileptogenic 15 · post-op 14 · 
 - **규칙**: 주 소견 macro-F1은 그대로지만(−0.03), 정상 판독 재현율이 0.52 → 0.86으로 크게 오른다 (경미한 비특이 소견을 정상으로 보는 R1). 규칙이 있을 때는 검색 예시가 +0.077 도움이 되었다. 규칙이 경계를 잡아 주면 예시의 오답 영향이 줄어드는 것으로 보이지만, dev 99건의 여러 비교 중 하나이므로 test에서 확인해야 한다
 - 희귀 카테고리(stroke 3, infection 3, tumors 6, congenital 6)는 dev 건수가 너무 적어 카테고리별 수치는 참고만 한다
 
+## 4. test 실행 전 고정한 설정 (2026-11-30, test 실행 전에 기록)
+
+- arm 9개: 3절의 7개 + `rag_strip`(템플릿 문장을 지운 텍스트로 검색, LLM에는 원문 예시) + `rule_rag_strip`
+- 템플릿 기준 0.20: pool leave-one-out hybrid match@3(0.02: 0.597, 0.05: 0.607, 0.10: 0.611, 0.20: 0.631)로 정함. dev·test는 이 선택에 쓰지 않음
+- 모델·규칙·few-shot·k·검색 설정은 3절과 동일. 규칙과 프롬프트는 dev 결과를 본 뒤 바꾸지 않았다
+- 주 비교: rag − baseline, count_matched − baseline, rag − count_matched, oracle − rag, rag_strip − rag, rule_rag − rule. 그 밖의 비교는 탐색으로 본다
+- test 206건은 이 설정으로 한 번만 실행한다
+
 ### 다음에 확인할 것
 - test 206건에서 같은 7-arm을 한 번 실행해 dev의 방향이 유지되는지 (설정 고정 후)
 - 템플릿 제거 검색으로 rag/rule_rag를 돌려 검색 품질 향상이 분류로 이어지는지 (oracle과의 간격이 줄어드는지)(기본·규칙·검색·규칙+검색·예시 개수 맞춤·오라클·라벨 셔플)으로 이웃 신호가 실제 분류에 어떻게 전달되는지
