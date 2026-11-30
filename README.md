@@ -117,4 +117,5 @@ curl -s localhost:8080/classify -H 'content-type: application/json' \
 ## 참고
 
 - 원 연구: 오픈소스 LLM을 이용한 뇌전증 MRI 판독문 분류 연구 (서지 정보 추가 예정)
+- 코드 라이선스: MIT ([LICENSE](LICENSE))
 - 사용 모델: [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B), [BAAI/bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) — 각 모델 카드의 라이선스를 따릅니다
