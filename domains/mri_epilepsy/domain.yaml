@@ -1,0 +1,35 @@
+# 뇌전증 프로토콜 뇌 MRI 판독문 분류 (논문의 라벨 체계를 따른 domain pack)
+# 필드 설명은 이 레포에서 새로 쓴 것이다. 규칙(경계 정의)은 rules.md 에 있다.
+name: mri_epilepsy
+description: >
+  Classify a free-text epilepsy-protocol brain MRI report into abnormality status
+  and the single primary imaging finding.
+text_field: report
+
+fields:
+  abnormality:
+    description: Whether the study shows any abnormality relevant to the report's conclusion.
+    allowed: [normal, abnormal]
+  finding:
+    description: >
+      The single primary imaging finding. Use "none" only when the study is normal.
+    allowed:
+      - epileptogenic_lesions
+      - congenital_abnormalities
+      - degenerative_conditions
+      - post_operative_changes
+      - infection_inflammation
+      - tumors
+      - stroke
+      - none
+
+# A 필드가 value 이면 B 필드는 then 이어야 한다 (양방향 규칙은 두 줄로 쓴다)
+dependencies:
+  - {if: {abnormality: normal}, then: {finding: none}}
+  - {if: {finding: none}, then: {abnormality: normal}}
+
+# 평가의 주 지표 필드
+primary_field: finding
+
+embedding_model: BAAI/bge-base-en-v1.5
+top_k: 3

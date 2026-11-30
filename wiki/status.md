@@ -1,9 +1,11 @@
 ## 현재 요약 (최종 갱신: 2026-11-30)
-- 현재 단계: 실데이터 1,210건의 로컬 vLLM 비식별화 완료 (실패 0, 커밋 `0b1c211`). 비식별 텍스트 품질은 사용자 확인 대기. 엔진 코드는 `engine/config.py`·`llm_client.py`만 있고 나머지는 미구현
-- 다음 할 일: 비식별 품질 사용자 확인 → 실데이터 템플릿화 측정(`retrieval_probe.py`) → RAG 재시험(합성 `gen_synthetic.py` + 7-arm) → 엔진(schema·prompt·retrieval·pipeline)·API·UI·compose 구현 → `docs/rag_analysis.md`·README
-- 막힌 것: 비식별 텍스트 품질 확인(사용자). 논문 DOI·서지 정보 미수령. LLM 최종 선택은 dev set 비교 후
+- 현재 단계: 실데이터 1,210건의 로컬 vLLM 비식별화 완료 (실패 0, 커밋 `0b1c211`). 비식별 텍스트 품질은 사용자가 샘플로 확인함(큰 문제 없음). 엔진은 config·llm_client·schema·retrieval까지 구현, prompt·pipeline 미구현
+- 다음 할 일: (완료: 실데이터 템플릿화·검색 신호 측정, `docs/rag_analysis.md` 1절) → 템플릿 제거 검색 시험 → RAG 재시험(합성 `gen_synthetic.py` + 7-arm) → 엔진(schema·prompt·retrieval·pipeline)·API·UI·compose 구현 → `docs/rag_analysis.md`·README
+- 막힌 것: 논문 DOI·서지 정보 미수령. LLM 최종 선택은 dev set 비교 후
 - 마감: 공개 레포 2026-12-02 (public 전환·push는 사용자 확인 후). 지원(㈜유토 AI 엔지니어) 마감 2026-12-17
 
 ## 기록
 - 2026-11-30: 마감 12-07 → 12-02로 변경(사용자). 목적을 MRI 판독문 분류 논문의 공고 방식 재구성 포트폴리오로 재정의, 항공 정비 pack 제외, 실데이터는 로컬 LLM으로 비식별화한 사본으로만 작업. 상세는 [계획](../docs/plan.md)
 - 2026-11-30: 상태 기록 규칙·검증 규칙을 `AGENTS.md`에 추가 (총괄 관리자와 공유)
+- 2026-11-30: 실데이터 1,210건 로컬 vLLM 비식별화 완료(`data/deid/`, 실패 0), 사용자가 샘플 품질 확인
+- 2026-11-30: 실데이터 템플릿화 측정 — 문서당 템플릿 문장 72%, 라벨 간 임베딩 분리도 0.024, 이웃 다수결 macro-F1 0.48 (dev). 상세 `docs/rag_analysis.md`
