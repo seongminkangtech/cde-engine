@@ -1,0 +1,30 @@
+# 시크릿
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# 모델·캐시·인덱스 (빌드 산출물, 커밋하지 않음)
+.cache/
+models/
+indexes/
+*.faiss
+*.index
+*.pkl
+
+# 실행 결과
+outputs/
+logs/
+
+# OS·에디터
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 원 연구 자료 (로컬 참고용, 공개 금지)
+paper/
+data/
