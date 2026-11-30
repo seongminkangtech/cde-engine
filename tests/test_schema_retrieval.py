@@ -97,3 +97,26 @@ def test_retrieval_probe_strip_option(tmp_path, monkeypatch):
              "--pool-sizes", "--strip-min-df-frac", "0.1"])
     res = json.loads((tmp_path / "s.json").read_text(encoding="utf-8"))
     assert res["meta"]["strip_templates"]["n_templates"] > 0
+
+
+def test_gen_synthetic_deterministic_and_valid(tmp_path):
+    from scripts import gen_synthetic as g
+
+    dom = load_domain("mri_epilepsy")
+    for div in ("low", "high"):
+        g.main(["--diversity", div, "--n-pool", "40", "--n-eval", "10", "--out-dir", str(tmp_path / div)])
+    a = (tmp_path / "low" / "pool.jsonl").read_text(encoding="utf-8")
+    g.main(["--diversity", "low", "--n-pool", "40", "--n-eval", "10", "--out-dir", str(tmp_path / "again")])
+    assert a == (tmp_path / "again" / "pool.jsonl").read_text(encoding="utf-8")
+    pool = [json.loads(x) for x in a.splitlines()]
+    ev = [json.loads(x) for x in (tmp_path / "low" / "eval.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert not ({r["id"] for r in pool} & {r["id"] for r in ev})
+    assert {r["finding"] for r in pool} == set(dom.fields["finding"].allowed)
+    for r in pool:
+        dom.output_model(abnormality=r["abnormality"], finding=r["finding"])
+        assert dom.dependency_violations(r) == []
+        assert "{" not in r["report"]
+    # 다양성이 높으면 고유 문장이 더 많다
+    def uniq(p):
+        return len({s for x in p.read_text(encoding="utf-8").splitlines() for s in json.loads(x)["report"].split(". ")})
+    assert uniq(tmp_path / "high" / "pool.jsonl") > uniq(tmp_path / "low" / "pool.jsonl")
