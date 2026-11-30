@@ -34,3 +34,4 @@ wiki/
 
 # 에이전트 작업 규칙 (로컬 전용, 공개 레포에 올리지 않음)
 AGENTS.md
+CLAUDE.md
