@@ -1,6 +1,6 @@
 ## 현재 요약 (최종 갱신: 2026-11-30)
 - 현재 단계: 실데이터 1,210건의 로컬 vLLM 비식별화 완료 (실패 0, 커밋 `0b1c211`). 비식별 텍스트 품질은 사용자가 샘플로 확인함(큰 문제 없음). 엔진은 config·llm_client·schema·retrieval까지 구현, prompt·pipeline 미구현
-- 다음 할 일: (완료: 실데이터 템플릿화·검색 신호 측정, `docs/rag_analysis.md` 1절) → 템플릿 제거 검색 시험 → RAG 재시험(합성 `gen_synthetic.py` + 7-arm) → 엔진(schema·prompt·retrieval·pipeline)·API·UI·compose 구현 → `docs/rag_analysis.md`·README
+- 다음 할 일: (완료: 실데이터 템플릿화·검색 신호 측정, `docs/rag_analysis.md` 1절) → (완료: 템플릿 제거 검색, 2절) → LLM 7-arm RAG 재시험(합성 `gen_synthetic.py` + 7-arm) → 엔진(schema·prompt·retrieval·pipeline)·API·UI·compose 구현 → `docs/rag_analysis.md`·README
 - 막힌 것: 논문 DOI·서지 정보 미수령. LLM 최종 선택은 dev set 비교 후
 - 마감: 공개 레포 2026-12-02 (public 전환·push는 사용자 확인 후). 지원(㈜유토 AI 엔지니어) 마감 2026-12-17
 
@@ -9,3 +9,4 @@
 - 2026-11-30: 상태 기록 규칙·검증 규칙을 `AGENTS.md`에 추가 (총괄 관리자와 공유)
 - 2026-11-30: 실데이터 1,210건 로컬 vLLM 비식별화 완료(`data/deid/`, 실패 0), 사용자가 샘플 품질 확인
 - 2026-11-30: 실데이터 템플릿화 측정 — 문서당 템플릿 문장 72%, 라벨 간 임베딩 분리도 0.024, 이웃 다수결 macro-F1 0.48 (dev). 상세 `docs/rag_analysis.md`
+- 2026-11-30: 템플릿 제거 검색 — dense match@3 0.42→0.49–0.53로 BM25 수준 회복, 그러나 hybrid 이웃 신호·다수결 F1은 일관된 향상 없음, 희귀 카테고리 그대로. 상세 `docs/rag_analysis.md` 2절

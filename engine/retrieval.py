@@ -25,6 +25,49 @@ def tokenize(text: str) -> list[str]:
     return _TOKEN.findall(_PLACEHOLDER.sub(" ", text).lower())
 
 
+_SENT_SPLIT = re.compile(r"(?<=[.;:])\s+|\n+")
+_DIGITS = re.compile(r"\d+")
+
+
+def split_sentences(text: str) -> list[str]:
+    return [s for s in _SENT_SPLIT.split(text) if s.strip()]
+
+
+def norm_sentence(s: str) -> str:
+    """문장 비교용 정규화: 숫자 → 0, 토큰화 후 공백 결합."""
+    return " ".join(tokenize(_DIGITS.sub("0", s)))
+
+
+class TemplateFilter:
+    """풀에서 자주 반복되는 서식 문장(템플릿)을 찾아 검색 입력에서 지운다.
+
+    - fit: 정규화 문장이 풀 문서의 min_df_frac 이상에 나오면 템플릿으로 본다 (라벨은 쓰지 않음)
+    - transform: 템플릿 문장을 지운 텍스트. 남는 내용이 없으면 원문을 그대로 쓴다
+      (전부 서식으로 된 판독문, 예: 정상 판독은 원문끼리 비교되게 한다)
+    """
+
+    def __init__(self, min_df_frac: float = 0.05):
+        self.min_df_frac = min_df_frac
+        self.templates: set[str] = set()
+        self.min_df = 0
+
+    def fit(self, texts: Sequence[str]) -> "TemplateFilter":
+        from collections import Counter
+
+        df = Counter(s for t in texts for s in {norm_sentence(x) for x in split_sentences(t)} if s)
+        self.min_df = max(2, int(-(-self.min_df_frac * len(texts) // 1)))
+        self.templates = {s for s, c in df.items() if c >= self.min_df}
+        return self
+
+    def residual(self, text: str) -> str:
+        """템플릿 문장을 뺀 나머지 (비어 있을 수 있음)."""
+        return " ".join(s for s in split_sentences(text) if norm_sentence(s) not in self.templates)
+
+    def transform(self, text: str) -> str:
+        r = self.residual(text)
+        return r if tokenize(r) else text
+
+
 def load_embedder(model_name: str, device: str | None = None) -> Callable[[Sequence[str]], np.ndarray]:
     """sentence-transformers 임베더 (로컬 캐시만 사용, L2 정규화)."""
     from sentence_transformers import SentenceTransformer

@@ -72,3 +72,28 @@ def test_retrieval_probe_smoke(tmp_path, monkeypatch):
     res = json.loads((tmp_path / "t.json").read_text(encoding="utf-8"))
     assert res["dev"]["hybrid"]["match_at_k"] > res["dev"]["hybrid"]["chance_match"]
     assert [r["pool_size"] for r in res["pool_size_curve"]] == [10, 20]
+
+
+def test_template_filter_strips_repeated_sentences_and_falls_back():
+    from engine.retrieval import TemplateFilter
+
+    boiler = "No abnormal signal in the brainstem. Ventricles are normal in size."
+    sites = ["hippocampus", "amygdala", "insula", "cuneus", "precuneus", "fornix", "thalamus", "pons", "uncus", "vermis"]
+    texts = [f"{boiler} Lesion in the right {s}." for s in sites] + [boiler] * 5
+    f = TemplateFilter(0.5).fit(texts)
+    assert "Ventricles" not in f.transform(texts[0]) and "hippocampus" in f.transform(texts[0])
+    assert f.transform(boiler) == boiler  # 전부 템플릿이면 원문 유지
+    assert f.residual(boiler) == ""
+
+
+def test_retrieval_probe_strip_option(tmp_path, monkeypatch):
+    from scripts import retrieval_probe as rp
+
+    recs = [{"id": f"S{i}", "report": t, "finding": "none"} for i, t in enumerate(TEXTS * 4)]
+    pool = tmp_path / "pool.jsonl"
+    pool.write_text("\n".join(json.dumps(r) for r in recs), encoding="utf-8")
+    monkeypatch.setattr(rp, "load_embedder", lambda name: _fake_embed)
+    rp.main(["--pool", str(pool), "--queries", str(pool), "--tag", "s", "--out-dir", str(tmp_path),
+             "--pool-sizes", "--strip-min-df-frac", "0.1"])
+    res = json.loads((tmp_path / "s.json").read_text(encoding="utf-8"))
+    assert res["meta"]["strip_templates"]["n_templates"] > 0

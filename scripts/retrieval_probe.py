@@ -21,7 +21,6 @@ from __future__ import annotations
 import argparse
 import json
 import platform
-import re
 import time
 from collections import Counter, defaultdict
 from datetime import datetime
@@ -29,23 +28,17 @@ from pathlib import Path
 
 import numpy as np
 
-from engine.retrieval import HybridRetriever, load_embedder, tokenize
+from engine.retrieval import HybridRetriever, TemplateFilter, load_embedder, norm_sentence, split_sentences
 from engine.schema import load_domain, load_records
 
 METHODS = ("bm25", "dense", "hybrid")
-_SENT_SPLIT = re.compile(r"(?<=[.;:])\s+|\n+")
-_DIGITS = re.compile(r"\d+")
 
 
 # ---------- 템플릿화 지표 ----------
 
-def _norm_sentence(s: str) -> str:
-    return " ".join(tokenize(_DIGITS.sub("0", s)))
-
-
 def template_stats(texts: list[str], min_df_frac: float) -> dict:
     """문장 수준 템플릿 비율. min_df_frac 이상의 문서에 나오는 문장을 템플릿 문장으로 본다."""
-    docs = [[_norm_sentence(s) for s in _SENT_SPLIT.split(t) if _norm_sentence(s)] for t in texts]
+    docs = [[n for n in (norm_sentence(s) for s in split_sentences(t)) if n] for t in texts]
     df = Counter(s for d in docs for s in set(d))
     min_df = max(2, int(np.ceil(min_df_frac * len(docs))))
     common = {s for s, c in df.items() if c >= min_df}
@@ -136,6 +129,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--repeats", type=int, default=5)
     ap.add_argument("--min-df-frac", type=float, default=0.05)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--strip-min-df-frac", type=float, default=None,
+                    help="지정하면 풀에서 이 비율 이상 반복되는 문장을 검색 입력에서 지운다 (TemplateFilter)")
     args = ap.parse_args(argv)
 
     t0 = time.time()
@@ -147,6 +142,18 @@ def main(argv: list[str] | None = None) -> None:
     qs = load_records(args.queries)
     p_texts, p_labels = [r[tf] for r in pool], [r[lf] for r in pool]
     q_texts, q_labels = [r[tf] for r in qs], [r[lf] for r in qs]
+    strip_info = None
+    if args.strip_min_df_frac is not None:
+        filt = TemplateFilter(args.strip_min_df_frac).fit(p_texts)
+        emptied = [not filt.residual(t).strip() for t in p_texts]
+        strip_info = {
+            "min_df_frac": args.strip_min_df_frac, "min_df": filt.min_df, "n_templates": len(filt.templates),
+            "pool_fallback_to_full_frac": sum(emptied) / len(p_texts),
+            "pool_fallback_by_label": {c: sum(e for e, l in zip(emptied, p_labels) if l == c) for c in classes},
+        }
+        # 풀에만 맞춘 필터를 풀과 질의에 똑같이 적용 (라벨 미사용)
+        p_texts = [filt.transform(t) for t in p_texts]
+        q_texts = [filt.transform(t) for t in q_texts]
 
     embed = load_embedder(dom.embedding_model)
     p_emb, q_emb = embed(p_texts), embed(q_texts)
@@ -157,6 +164,7 @@ def main(argv: list[str] | None = None) -> None:
             "n_pool": len(pool), "n_queries": len(qs), "label_field": lf, "k": k,
             "embedding_model": dom.embedding_model, "rrf_k": 60, "seed": args.seed,
             "pool_sizes": args.pool_sizes, "repeats": args.repeats, "min_df_frac": args.min_df_frac,
+            "strip_templates": strip_info,
             "pool_label_counts": dict(Counter(p_labels)), "query_label_counts": dict(Counter(q_labels)),
             "created": datetime.now().isoformat(timespec="seconds"), "python": platform.python_version(),
         },
@@ -205,6 +213,10 @@ def main(argv: list[str] | None = None) -> None:
 def print_summary(res: dict) -> None:
     m, t, c = res["meta"], res["template"], res["cosine"]
     print(f"[{m['tag']}] pool={m['n_pool']} queries={m['n_queries']} k={m['k']}")
+    if m.get("strip_templates"):
+        st = m["strip_templates"]
+        print(f"strip: min_df={st['min_df']} templates={st['n_templates']} "
+              f"fallback_to_full={st['pool_fallback_to_full_frac']:.3f} by_label={st['pool_fallback_by_label']}")
     print(f"template: sent_frac={t['mean_template_sentence_frac']:.3f} char_frac={t['mean_template_char_frac']:.3f} "
           f"(template sents {t['n_template_sentences']}/{t['n_unique_sentences']}, min_df={t['min_df']})")
     print(f"cosine: all={c['mean_cos_all']:.3f} same={c['mean_cos_same_label']:.3f} "
