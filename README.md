@@ -1,6 +1,6 @@
 # CDE Engine
 
-외부로 반출할 수 없는 기관 기록(예: 뇌 MRI 판독문)을 **기관 내부망에서 돌아가는 오픈소스 LLM**으로 정형화하고, 판단 근거(적용 규칙, 유사 사례)를 함께 돌려주는 분류 엔진입니다. 출판된 연구(뇌전증 MRI 판독문 8분류, 온프레미스 LLM + 규칙 주입 + 예시 검색)의 방법을 서비스 형태로 새로 구현했고, 연구에서 풀지 못한 질문인 **"예시 검색(RAG)은 왜 효과가 없었나"를 실데이터로 다시 시험해 원인을 분해**했습니다.
+외부로 반출할 수 없는 기관 기록(예: 뇌 MRI 판독문)을 **기관 내부망에서 돌아가는 오픈소스 LLM**으로 정형화하고, 판단 근거(적용 규칙, 유사 사례)를 함께 돌려주는 분류 엔진입니다. [출판된 연구](#원-연구--citation)(뇌전증 MRI 판독문 8분류, 온프레미스 LLM + 규칙 주입 + 예시 검색)의 방법을 서비스 형태로 새로 구현했고, 연구에서 풀지 못한 질문인 **"예시 검색(RAG)은 왜 효과가 없었나"를 실데이터로 다시 시험해 원인을 분해**했습니다.
 
 > **판정 보조용 데모입니다.** 레포에 커밋된 예시·검색 풀·평가 데이터는 모두 합성 데이터입니다. 실데이터 재실험은 기관 PC 안에서 로컬 LLM으로 비식별화한 사본으로만 수행했고, 레포에는 집계 지표만 있습니다.
 
@@ -114,8 +114,13 @@ curl -s localhost:8080/classify -H 'content-type: application/json' \
 - `engine/llm_client.py`는 loopback·사설망·허용 목록 밖의 LLM 주소로는 요청을 보내지 않습니다
 - 비식별 사본·인덱스·예측 원자료는 `.gitignore` 경로(`data/`)에만 둡니다
 
+## 원 연구 / Citation
+
+이 레포는 아래 논문의 방법을 새로 구현한 것입니다. 원 연구 코드는 쓰지 않았고, 위 결과 수치는 논문 수치가 아니라 이 레포의 재실험 결과입니다.
+
+> Kang SM, Kim S, Choi Y, Koo YS. On-Premises Open-Weight Large Language Models for Classifying Epilepsy Brain MRI Reports: A Retrospective Study. *Journal of Imaging Informatics in Medicine*. Published online 2026-11-18. https://doi.org/10.1007/s10278-026-02533-7
+
 ## 참고
 
-- 원 연구: 오픈소스 LLM을 이용한 뇌전증 MRI 판독문 분류 연구 (서지 정보 추가 예정)
 - 코드 라이선스: MIT ([LICENSE](LICENSE))
 - 사용 모델: [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B), [BAAI/bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) — 각 모델 카드의 라이선스를 따릅니다
