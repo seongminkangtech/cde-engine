@@ -225,13 +225,6 @@ dev 라벨 수: none 29 · degenerative 24 · epileptogenic 15 · post-op 14 · 
 - vLLM 배치 처리로 실행 간 ±0.04 정도의 변동이 있다 (재현성 메모)
 - 합성 데이터로 템플릿 다양성을 통제하는 실험은 아직 하지 않았다
 
-### 다음에 확인할 것
-- 합성 데이터로 템플릿 다양성 × 풀 크기를 통제한 실험 (계획의 합성 축)
-- 검색 품질 기반 게이팅: 이웃 점수·다수결 합의도가 낮으면 예시를 넣지 않는 설정 (test는 이미 썼으므로 새 평가 데이터가 필요)
-- test 206건에서 같은 7-arm을 한 번 실행해 dev의 방향이 유지되는지 (설정 고정 후)
-- 템플릿 제거 검색으로 rag/rule_rag를 돌려 검색 품질 향상이 분류로 이어지는지 (oracle과의 간격이 줄어드는지)(기본·규칙·검색·규칙+검색·예시 개수 맞춤·오라클·라벨 셔플)으로 이웃 신호가 실제 분류에 어떻게 전달되는지
-- 합성 데이터로 템플릿 다양성·풀 크기를 통제한 실험
-
 ### 재현 정보
 - 명령: `docker compose run --rm tools sh -c "python -m scripts.prepare_real && python -m scripts.retrieval_probe --pool data/real/pool.jsonl --queries data/real/dev.jsonl --tag real --out-dir data/probe"`
 - 설정: domain `mri_epilepsy`, 라벨 `finding`, k = 3, 임베딩 `BAAI/bge-base-en-v1.5` (rev a5beb1e), RRF k = 60, BM25Okapi (약어 보존 토크나이저, 비식별 자리 표시자 제거), 템플릿 문장 기준 min_df = 풀의 5% (46건), 풀 축소 seed 42 × 5회
